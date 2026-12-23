@@ -1,0 +1,25 @@
+[project]
+name = "twiggy"
+version = "0.1.0"
+description = "Twiggy Commerce API, MCP server and Genie agent"
+readme = "README.md"
+authors = [
+    { name = "Pandhari", email = "pandhari2527@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]",
+    "python-dotenv",
+    "argon2-cffi",
+    "pydantic[email]",
+    "mcp>=1.25,<2",
+    "langgraph",
+    "groq",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"

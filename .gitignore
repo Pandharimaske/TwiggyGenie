@@ -1,0 +1,8 @@
+.github/modernize/
+.DS_Store
+.env
+.venv/
+__pycache__/
+node_modules/
+dist/
+PLAN.md
