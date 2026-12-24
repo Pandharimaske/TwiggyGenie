@@ -17,7 +17,9 @@ dependencies = [
     "pydantic[email]",
     "mcp>=1.25,<2",
     "langgraph",
-    "groq",
+    "langchain",
+    "langchain-nvidia-ai-endpoints",
+    "langchain-groq",
 ]
 
 [build-system]

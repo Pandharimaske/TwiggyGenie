@@ -81,6 +81,12 @@ def _out(order) -> dict:
     return {f: getattr(order, f) for f in fields}
 
 
+def history(db, user, limit: int = 5) -> list[dict]:
+    """The user's recent orders, newest first."""
+    rows = db.scalars(select(Order).where(Order.user_id == user.id).order_by(Order.id.desc()).limit(limit))
+    return [_out(order) for order in rows]
+
+
 def track(db, user, order_id: int) -> dict:
     """The simulator: status follows elapsed time. ORDER_SPEED=60 makes a minute pass per second."""
     order = db.get(Order, order_id)

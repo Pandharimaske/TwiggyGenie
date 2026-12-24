@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twiggy Genie</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #e8590c; }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 960px; margin: auto; padding: 16px; }
+  input, select, button { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+  button { background: var(--accent); color: #fff; border: 0; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  [hidden] { display: none !important; }
+  #auth { display: grid; gap: 8px; max-width: 340px; }
+  #app { display: flex; flex-wrap: wrap; gap: 16px; }
+  #chat { flex: 2 1 420px; } aside { flex: 1 1 240px; }
+  #log { height: 65vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .msg { white-space: pre-wrap; margin: 8px 0; } .user { text-align: right; font-weight: 600; }
+  details { font-size: 13px; opacity: .8; } pre { white-space: pre-wrap; max-height: 160px; overflow: auto; }
+  #send { display: flex; gap: 8px; margin-top: 8px; } #text { flex: 1; }
+</style>
+</head>
+<body>
+<h2>Twiggy Genie</h2>
+
+<form id="auth">
+  <input name="email" type="email" placeholder="Email" required>
+  <input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required>
+  <b>New here? Fill these and press Sign up.</b>
+  <input name="address" placeholder="Address">
+  <select name="city"><option>Pune</option><option>Bengaluru</option><option>Mumbai</option><option>Delhi</option><option>Hyderabad</option><option>Chennai</option></select>
+  <select name="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-veg</option></select>
+  <input name="allergens" placeholder="Allergies, comma separated">
+  <input name="budget" type="number" min="1" value="500" aria-label="Budget in rupees">
+  <button value="login">Log in</button>
+  <button value="register">Sign up</button>
+  <span id="authError" role="alert"></span>
+</form>
+
+<div id="app" hidden>
+  <section id="chat">
+    <div id="log" aria-live="polite"></div>
+    <form id="send"><input id="text" placeholder="Something spicy under ₹300" maxlength="500" required><button>Send</button></form>
+  </section>
+  <aside>
+    <h3>Cart</h3><div id="cart" class="msg">Empty</div>
+    <button id="yes" hidden>Yes, place order</button>
+    <h3>Latest order</h3><div id="order" class="msg">None yet</div>
+    <button id="logout">Log out</button>
+  </aside>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const thread = crypto.randomUUID();
+let token = sessionStorage.getItem('token'), orderId = null;
+
+function add(tag, text, cls) {
+  const el = document.createElement(tag);
+  el.textContent = text; // textContent only: menu data is untrusted
+  if (cls) el.className = cls;
+  $('log').append(el);
+  $('log').scrollTop = $('log').scrollHeight;
+  return el;
+}
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+    body: body && JSON.stringify(body)
+  });
+  if (res.status === 401 && token) logout();
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => ({}))).detail;
+    throw new Error(Array.isArray(detail) ? detail.map(d => d.msg).join(', ') : detail || res.statusText);
+  }
+  return res;
+}
+
+function show() { $('auth').hidden = !!token; $('app').hidden = !token; if (token) refreshCart().catch(() => {}); }
+function logout() { sessionStorage.removeItem('token'); location.reload(); }
+
+$('auth').onsubmit = async e => {
+  e.preventDefault();
+  const action = e.submitter.value;
+  const data = Object.fromEntries(new FormData(e.target));
+  data.allergens = data.allergens.split(',').map(s => s.trim()).filter(Boolean);
+  data.budget = Number(data.budget);
+  const body = action === 'login' ? { email: data.email, password: data.password } : data;
+  try {
+    token = (await (await api('/api/auth/' + action, body)).json()).token;
+    sessionStorage.setItem('token', token);
+    $('authError').textContent = '';
+    show();
+  } catch (err) { $('authError').textContent = err.message; }
+};
+
+async function refreshCart() {
+  const cart = await (await api('/api/cart')).json();
+  $('cart').textContent = cart.items.length
+    ? cart.restaurant_name + '\n' + cart.items.map(i => `${i.quantity} x ${i.name}: ₹${i.line_total}`).join('\n') + `\nTotal ₹${cart.total}`
+    : 'Empty';
+}
+
+function showOrder(o) { orderId = o.id; $('order').textContent = `#${o.id}: ${o.status.replaceAll('_', ' ')}, ₹${o.total}`; }
+
+function handle(event) {
+  if (event.type === 'reply') {
+    add('div', event.text, 'msg');
+    $('yes').hidden = !/Reply yes/.test(event.text);
+    return;
+  }
+  const box = add('details', '');
+  const head = document.createElement('summary');
+  head.textContent = `${event.error ? '✗' : '✓'} ${event.name}`;
+  const body = document.createElement('pre');
+  body.textContent = JSON.stringify(event.args) + '\n' + (event.error || JSON.stringify(event.result).slice(0, 1500));
+  box.append(head, body);
+  if (event.name === 'place_order' && !event.error) showOrder(event.result);
+  refreshCart().catch(() => {});
+}
+
+async function send(message) {
+  add('div', message, 'msg user');
+  const buttons = [$('yes'), $('send').querySelector('button')];
+  buttons.forEach(b => b.disabled = true);
+  $('yes').hidden = true;
+  try {
+    const reader = (await api('/api/chat', { message, thread_id: thread })).body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop();
+      parts.forEach(p => handle(JSON.parse(p.slice(6))));
+    }
+    await refreshCart();
+  } catch (err) { add('div', err.message, 'msg'); }
+  buttons.forEach(b => b.disabled = false);
+}
+
+$('send').onsubmit = e => {
+  e.preventDefault();
+  if ($('send').querySelector('button').disabled) return;
+  const message = $('text').value.trim();
+  if (message) { $('text').value = ''; send(message); }
+};
+$('yes').onclick = () => send('yes');
+$('logout').onclick = logout;
+setInterval(() => { if (orderId) api('/api/orders/' + orderId).then(r => r.json()).then(showOrder).catch(() => {}); }, 15000);
+show();
+</script>
+</body>
+</html>

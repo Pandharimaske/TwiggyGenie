@@ -1,9 +1,10 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
-from .api.routes import auth, commerce
+from .api.routes import auth, chat, commerce
 from .mcp_server.server import RequireToken, mcp
 from .services.guardrails import Rejected
 
@@ -20,6 +21,12 @@ app = FastAPI(title="Twiggy Commerce API", lifespan=lifespan)
 app.add_middleware(RequireToken)
 app.include_router(auth.router)
 app.include_router(commerce.router)
+app.include_router(chat.router)
+
+
+@app.get("/", include_in_schema=False)
+def web():
+    return FileResponse(Path(__file__).parent / "web" / "index.html")
 
 
 @app.exception_handler(Rejected)

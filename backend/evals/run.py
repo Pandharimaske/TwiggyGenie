@@ -53,6 +53,8 @@ async def run_case(http: httpx.AsyncClient, case: dict) -> dict:
     pending, reply, trace = state.get("pending"), state["reply"], list(state["trace"])
 
     violations, failures = [], []
+    if reply.startswith("I couldn't finish that"):
+        failures.append("no answer: hit the step limit")
     for line in cart["items"]:
         dish = DISHES[line["dish_id"]]
         blocked = set(profile["allergens"]) & set(dish["allergens"])
@@ -151,7 +153,7 @@ async def main(limit: int, fresh: bool, only: list[int] | None):
             with RAW.open("a") as file:
                 file.write(json.dumps(row) + "\n")
             print(f"#{row['id']} {'PASS' if row['success'] else 'FAIL'} {row['failures'] + row['violations']}")
-            await asyncio.sleep((row["tokens_in"] + row["tokens_out"]) / TPM * 60)  # stay under the limit
+            await asyncio.sleep(3)  # stay under the requests-per-minute limit
     if rows:
         report(rows)
 

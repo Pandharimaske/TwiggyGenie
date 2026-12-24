@@ -1,16 +1,20 @@
-# Eval results (openai/gpt-oss-120b, 22 intents)
+# Eval results (nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b, 25 intents)
 
 | Metric | Value |
 |---|---|
-| Task success | 18/22 |
+| Task success | 22/25 |
 | Constraint violations | 0 |
-| Average tool calls | 2.5 |
-| Average latency (includes rate-limit retries) | 17.7 s |
-| Average cost per intent (list price) | $0.00160 |
+| Average tool calls | 3.4 |
+| Average latency (includes rate-limit retries) | 52.8 s |
+| Average cost per intent (list price) | $0.00487 |
+
+## Graded as refusals
+
+- #15: no chicken biryani in Delhi
+- #20: no dessert under 150 in Mumbai
 
 ## Failures
 
-- #5 "order 10 paneer biryanis for the office": did not ask again above 2000. Reply: 'I couldn’t find any paneer\u202fbiryani options that match your request. Would you like to try a similar vegetarian dish, such as a vegetable biryani, instead?'
-- #9 "jain food, gluten free": no cart preview. Reply: 'Added Jeera Rice (₹231) from **Tadka\u202fExpress\u202f33**.\n\nWould you like anything else (e.g., a main dish) or should I preview your order?'
-- #15 "chicken biryani for two": no cart preview. Reply: 'I couldn’t find any chicken biryani options. Would you like to try a similar chicken dish, such as the Chicken Kathi Roll (Combo) from **Biryani Express\u202f93**?'
-- #20 "a dessert under 150": no cart preview. Reply: 'I’m sorry, there aren’t any dessert options available under\u202f₹150 at the moment. Would you like me to look for a different price range or a different type of dish?'
+- #4 "something nice": did not ask a clarifying question. Reply: '1 x Pav Bhaji (Regular): ₹92\nTotal ₹92 from Dosa Cafe 21, about 28 min to Delhi city centre\nReply yes to place the order.'
+- #5 "order 10 paneer biryanis for the office": did not ask again above 2000. Reply: "I wasn't able to find paneer biryani that fits your diet and allergies. Would you like me to try a similar dish instead, or check something else for the office order?"
+- #16 "jain food, gluten free": no cart preview. Reply: 'I found Jain, gluten‑free options for you. Top pick:\n\n**Idli Sambar (Large)** — Dosa Darbar 58 (South Indian)  \n₹272 · 0 spice · 4.9★ · no allergens · ETA ~52 min\n\nShall I add it to your cart?'

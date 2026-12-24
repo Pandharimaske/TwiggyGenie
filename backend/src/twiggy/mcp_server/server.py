@@ -113,6 +113,12 @@ async def track_order(ctx: Context, order_id: int) -> Order:
 
 
 @mcp.tool()
+async def get_order_history(ctx: Context) -> list[Order]:
+    """The user's recent orders, newest first. Use for 'my usual' or 'same as last time'."""
+    return await _run(ctx, orders.history)
+
+
+@mcp.tool()
 async def cancel_order(ctx: Context, order_id: int) -> Order:
     """Cancel an order that is not yet being prepared."""
     return await _run(ctx, orders.cancel, order_id)
