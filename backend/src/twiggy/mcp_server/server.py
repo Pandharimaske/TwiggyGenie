@@ -37,7 +37,7 @@ def _token(header: str) -> str:
 
 def _lookup(token: str):
     with SessionLocal() as db:
-        return auth.user_for_token(db, token)
+        return auth.user_id_for_token(db, token)
 
 
 async def _run(ctx: Context, service, *args, **kwargs):
@@ -58,30 +58,33 @@ async def _run(ctx: Context, service, *args, **kwargs):
 async def search_restaurants(
     ctx: Context, query: str | None = None, cuisine: Cuisine | None = None, veg_only: bool = False,
     max_price: int | None = None, min_rating: float | None = None, max_eta: int | None = None,
-    min_spice: int | None = None, max_spice: int | None = None, exclude_allergens: list[str] = [],
+    min_spice: int | None = None, max_spice: int | None = None, exclude_allergens: list[str] | None = None,
+    sort_by: Literal["rating", "price", "eta"] = "rating",
 ) -> list[Restaurant]:
-    """Open restaurants in the user's city with matching dishes that are safe for their profile.
-    query matches dish or restaurant names. max_price is per dish in rupees. Spice is 1 to 5. ETA is in minutes."""
+    """Open restaurants in the user's city with matching dishes, already filtered to their diet and allergies.
+    One call is usually enough: all filters combine. query is words from a dish or restaurant name only (not
+    "lunch", "jain" or "spicy"). max_price is per dish in rupees. Spice is 1 to 5. max_eta is in minutes.
+    sort_by "price" for cheapest first, "eta" for fastest. Dish ids can go straight to add_to_cart."""
     return await _run(
         ctx, catalog.search, query, cuisine, veg_only, max_price, min_rating, max_eta,
-        min_spice, max_spice, exclude_allergens,
+        min_spice, max_spice, exclude_allergens or [], sort_by=sort_by,
     )
 
 
 @mcp.tool()
-async def get_menu(ctx: Context, restaurant_id: str, exclude_allergens: list[str] = []) -> Restaurant:
+async def get_menu(ctx: Context, restaurant_id: str, exclude_allergens: list[str] | None = None) -> Restaurant:
     """A restaurant's menu, limited to dishes the user can safely eat."""
-    return await _run(ctx, catalog.menu, restaurant_id, exclude_allergens)
+    return await _run(ctx, catalog.menu, restaurant_id, exclude_allergens or [])
 
 
 @mcp.tool()
 async def add_to_cart(
     ctx: Context, dish_id: str, quantity: int = 1,
-    exclude_allergens: list[str] = [], replace_cart: bool = False,
+    exclude_allergens: list[str] | None = None, replace_cart: bool = False,
 ) -> Cart:
     """Add quantity of a dish. Negative quantity reduces it; reaching 0 removes it.
     Set replace_cart only after the user agrees to drop items from another restaurant."""
-    return await _run(ctx, cart.add, dish_id, quantity, exclude_allergens, replace_cart)
+    return await _run(ctx, cart.add, dish_id, quantity, exclude_allergens or [], replace_cart)
 
 
 @mcp.tool()
@@ -92,12 +95,12 @@ async def view_cart(ctx: Context) -> Cart:
 
 @mcp.tool()
 async def preview_order(
-    ctx: Context, exclude_allergens: list[str] = [], max_total: int | None = None,
+    ctx: Context, exclude_allergens: list[str] | None = None, max_total: int | None = None,
     acknowledge_high_value: bool = False,
 ) -> Preview:
     """Check the cart and return a confirmation_id, valid for 10 minutes. Above ₹2000 no id is
     returned until the user agrees and you call again with acknowledge_high_value=true."""
-    return await _run(ctx, orders.preview, exclude_allergens, max_total, acknowledge_high_value)
+    return await _run(ctx, orders.preview, exclude_allergens or [], max_total, acknowledge_high_value)
 
 
 @mcp.tool()

@@ -59,6 +59,11 @@ uv run uvicorn twiggy.main:app --reload    # http://localhost:8000
 | `ORDER_SPEED` | Speeds up the order simulator (60: a minute passes each second) |
 | `FAKE_NOW` | Testing only, e.g. `2026-12-24T13:00`, so restaurants are open. Never set in production |
 
+## Bonus features
+- **Voice:** press the microphone in the web app and speak (Chrome, Edge or Safari). Spoken requests get spoken replies.
+- **Hinglish:** type or say requests in Hinglish; "haan order kar do" confirms a preview.
+- **Time of day:** open requests get suggestions that suit the current time in India.
+
 ## Tests and evals
 ```bash
 uv run --with pytest pytest -q              # guardrail unit tests

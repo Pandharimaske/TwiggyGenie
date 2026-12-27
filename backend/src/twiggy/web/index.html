@@ -40,7 +40,7 @@
 <div id="app" hidden>
   <section id="chat">
     <div id="log" aria-live="polite"></div>
-    <form id="send"><input id="text" placeholder="Something spicy under ₹300" maxlength="500" required><button>Send</button></form>
+    <form id="send"><input id="text" placeholder="Something spicy under ₹300" maxlength="500" required><button type="button" id="mic" title="Speak your order" hidden>🎤</button><button id="go">Send</button></form>
   </section>
   <aside>
     <h3>Cart</h3><div id="cart" class="msg">Empty</div>
@@ -108,6 +108,7 @@ function showOrder(o) { orderId = o.id; $('order').textContent = `#${o.id}: ${o.
 function handle(event) {
   if (event.type === 'reply') {
     add('div', event.text, 'msg');
+    if (spoken) speechSynthesis.speak(new SpeechSynthesisUtterance(event.text.replaceAll('₹', 'rupees ')));
     $('yes').hidden = !/Reply yes/.test(event.text);
     return;
   }
@@ -123,7 +124,7 @@ function handle(event) {
 
 async function send(message) {
   add('div', message, 'msg user');
-  const buttons = [$('yes'), $('send').querySelector('button')];
+  const buttons = [$('yes'), $('go'), $('mic')];
   buttons.forEach(b => b.disabled = true);
   $('yes').hidden = true;
   try {
@@ -144,11 +145,28 @@ async function send(message) {
 
 $('send').onsubmit = e => {
   e.preventDefault();
-  if ($('send').querySelector('button').disabled) return;
+  if ($('go').disabled) return;
   const message = $('text').value.trim();
+  spoken = false;
   if (message) { $('text').value = ''; send(message); }
 };
 $('yes').onclick = () => send('yes');
+
+// Voice: speech in and out, using the browser's own engine (Chrome, Edge, Safari).
+let spoken = false;
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Recognition) {
+  const recogniser = new Recognition();
+  recogniser.lang = 'en-IN';
+  recogniser.onresult = e => {
+    if ($('go').disabled) return;
+    spoken = true;
+    send(e.results[0][0].transcript);
+  };
+  recogniser.onend = () => $('mic').textContent = '🎤';
+  $('mic').hidden = false;
+  $('mic').onclick = () => { speechSynthesis.cancel(); recogniser.start(); $('mic').textContent = '● Listening'; };
+}
 $('logout').onclick = logout;
 setInterval(() => { if (orderId) api('/api/orders/' + orderId).then(r => r.json()).then(showOrder).catch(() => {}); }, 15000);
 show();

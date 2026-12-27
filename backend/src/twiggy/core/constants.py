@@ -29,11 +29,13 @@ CITY_CENTRES = {
 }
 
 
-def normalise_allergens(values: list[str]) -> list[str]:
+def normalise_allergens(values: list[str], keep_unknown: bool = False) -> list[str]:
     result: set[str] = set()
     for value in values:
         key = value.strip().lower().replace("-", "_").replace(" ", "_")
         matches = [key] if key in ALLERGENS else ALLERGEN_ALIASES.get(key)
+        if not matches and keep_unknown:
+            matches = [key]  # stored as given; no dataset dish lists it
         if not matches:
             raise ValueError(f"Unknown allergen '{value}'. Supported: {sorted(ALLERGENS)}")
         result.update(matches)

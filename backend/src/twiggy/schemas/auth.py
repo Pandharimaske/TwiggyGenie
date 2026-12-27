@@ -21,7 +21,8 @@ class Profile(BaseModel):
     @field_validator("allergens")
     @classmethod
     def check_allergens(cls, value: list[str]) -> list[str]:
-        return normalise_allergens(value)
+        # never fail sign-up or the eval token over an allergen word we don't know
+        return normalise_allergens(value, keep_unknown=True)
 
     @field_validator("city")
     @classmethod

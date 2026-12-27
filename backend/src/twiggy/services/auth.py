@@ -67,9 +67,20 @@ def create_eval_user(db: Session, profile: Profile) -> str:
     return token
 
 
+# token hash -> user id. Tokens are never revoked, so entries cannot go stale.
+_user_ids: dict[str, int] = {}
+
+
+def user_id_for_token(db: Session, token: str) -> int | None:
+    digest = hash_token(token)
+    if digest not in _user_ids:
+        row = db.get(ApiToken, digest)
+        if not row:
+            return None
+        _user_ids[digest] = row.user_id
+    return _user_ids[digest]
+
+
 def user_for_token(db: Session, token: str) -> User | None:
-    return db.scalar(
-        select(User)
-        .join(ApiToken, ApiToken.user_id == User.id)
-        .where(ApiToken.token_hash == hash_token(token))
-    )
+    user_id = user_id_for_token(db, token)
+    return db.get(User, user_id) if user_id else None

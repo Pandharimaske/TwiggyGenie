@@ -41,7 +41,15 @@ def preview(db, user, exclude_allergens=(), max_total=None, acknowledge_high_val
     result = snapshot | {"eta_minutes": eta, "address": user.address, "confirmation_id": None, "warnings": []}
     if total > user.budget:
         result["warnings"].append(f"Over your usual budget of ₹{user.budget}")
-    if total > HIGH_VALUE and not acknowledge_high_value:
+    # The acknowledgement counts only if this same cart was already flagged, so it takes two previews.
+    flag_id = f"hv-{user.id}-{digest[:32]}"
+    flag = db.get(Confirmation, flag_id) if total > HIGH_VALUE else None
+    flagged = flag is not None and flag.expires_at > _now()
+    if total > HIGH_VALUE and not (acknowledge_high_value and flagged):
+        # used_at is set, so place() can never accept this row as a confirmation
+        db.merge(Confirmation(id=flag_id, user_id=user.id, cart_hash=digest, total=total,
+                              expires_at=_now() + TTL, used_at=_now()))
+        db.commit()
         result["warnings"].append(
             f"Total is above ₹{HIGH_VALUE}. Ask the user, then preview again with acknowledge_high_value=true."
         )
@@ -84,14 +92,11 @@ def _out(order) -> dict:
 def history(db, user, limit: int = 5) -> list[dict]:
     """The user's recent orders, newest first."""
     rows = db.scalars(select(Order).where(Order.user_id == user.id).order_by(Order.id.desc()).limit(limit))
-    return [_out(order) for order in rows]
+    return [_out(_refresh(db, order)) for order in rows]
 
 
-def track(db, user, order_id: int) -> dict:
+def _refresh(db, order):
     """The simulator: status follows elapsed time. ORDER_SPEED=60 makes a minute pass per second."""
-    order = db.get(Order, order_id)
-    if not order or order.user_id != user.id:
-        raise Rejected("Order not found")
     if order.status not in ("CANCELLED", "DELIVERED"):
         minutes = (_now() - order.created_at).total_seconds() / 60 * float(os.getenv("ORDER_SPEED", "1"))
         eta = order.eta_minutes
@@ -103,7 +108,14 @@ def track(db, user, order_id: int) -> dict:
             else "DELIVERED"
         )
         db.commit()
-    return _out(order)
+    return order
+
+
+def track(db, user, order_id: int) -> dict:
+    order = db.get(Order, order_id)
+    if not order or order.user_id != user.id:
+        raise Rejected("Order not found")
+    return _out(_refresh(db, order))
 
 
 def cancel(db, user, order_id: int) -> dict:
